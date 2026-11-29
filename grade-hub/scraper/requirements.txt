@@ -1,0 +1,2 @@
+smartschool
+requests>=2.31

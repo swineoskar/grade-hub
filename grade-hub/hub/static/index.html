@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Punten &amp; planner</title>
+<style>
+:root{
+  --navy:#07235a; --blue:#1556d6; --sky:#5b9bff; --pale:#c9dcff; --mist:#e6efff; --ice:#f5f9ff;
+  --ink:#0a1f4d; --soft:#4a6296; --warn:#ffd166;
+  font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--mist);color:var(--ink);line-height:1.5}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+header{background:var(--navy);color:#fff;padding:28px 20px 96px}
+.wrap{max-width:1040px;margin:0 auto}
+h1{margin:0;font-size:1.6rem;font-weight:600;letter-spacing:.2px}
+header p{margin:4px 0 0;color:var(--pale);font-size:.9rem}
+.sums{display:flex;gap:40px;flex-wrap:wrap;margin-top:26px}
+.sums b{display:block;font-size:2.6rem;line-height:1;font-weight:600}
+.sums span{color:var(--pale);font-size:.85rem}
+main{margin-top:-68px;padding:0 20px 48px}
+.panel{background:var(--ice);border:1px solid var(--pale);border-radius:10px;padding:18px 20px;margin-bottom:20px}
+h2{margin:0 0 2px;font-size:1.05rem;font-weight:600;color:var(--blue)}
+.hint{margin:0 0 12px;color:var(--soft);font-size:.82rem}
+.legend{display:flex;gap:18px;font-size:.82rem;color:var(--soft);margin-bottom:6px;flex-wrap:wrap}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px;border-radius:2px}
+svg{width:100%;height:auto;display:block}
+svg text{font-size:11px;fill:var(--soft);font-family:inherit}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:820px){.grid2{grid-template-columns:1fr}.sums b{font-size:2.1rem}}
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;text-align:center}
+.tile{background:#fff;border:1px solid var(--pale);border-radius:8px;padding:12px 4px;cursor:pointer;font:inherit;color:inherit}
+.tile:hover{background:var(--mist)}
+.tile[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.tile .big{display:block;font-size:1.5rem;font-weight:600}
+.tile small{display:block;font-size:.72rem}
+.tile .n{margin-top:4px;font-size:.85rem}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th{text-align:left;font-weight:600;color:var(--soft);font-size:.8rem;border-bottom:2px solid var(--pale);padding:6px 8px}
+td{padding:7px 8px;border-bottom:1px solid var(--pale);vertical-align:top}
+.scroll{overflow-x:auto}
+.mark{display:inline-block;min-width:3.2em;text-align:center;border-radius:6px;padding:1px 8px;background:var(--blue);color:#fff;font-weight:600}
+.mark.off{background:var(--pale);color:var(--ink)}
+.day{margin:14px 0 4px;font-weight:600;color:var(--navy)}
+.day:first-child{margin-top:0}
+.item{display:flex;gap:12px;padding:5px 0;border-bottom:1px solid var(--pale)}
+.item time{flex:0 0 3.6em;color:var(--soft);font-size:.85rem}
+.tag{background:var(--warn);color:#4a3500;border-radius:4px;padding:0 6px;font-size:.75rem;margin-left:6px}
+.empty{color:var(--soft);padding:10px 0}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Punten &amp; planner</h1>
+  <p id="upd">Laden…</p>
+  <div class="sums">
+    <div><b id="s-avg">–</b><span>gemiddelde (%)</span></div>
+    <div><b id="s-med">–</b><span>mediaan (%)</span></div>
+    <div><b id="s-n">–</b><span>beoordelingen</span></div>
+  </div>
+</div></header>
+
+<main><div class="wrap">
+  <section class="panel">
+    <h2>Gemiddelde en mediaan in de tijd</h2>
+    <p class="hint">Na elke nieuwe beoordeling. Letterpunten tellen mee op een schaal van 0 tot 100.</p>
+    <div class="legend"><span><i style="background:var(--blue)"></i>Gemiddelde</span><span><i style="background:var(--navy);height:0;border-top:3px dashed var(--navy)"></i>Mediaan</span><span><i style="background:var(--sky);height:8px;width:8px;border-radius:50%"></i>Losse beoordeling</span></div>
+    <div id="line"></div>
+  </section>
+
+  <div class="grid2">
+    <section class="panel">
+      <h2>Per vak</h2>
+      <p class="hint">Balk = gemiddelde, streep = mediaan.</p>
+      <div id="bars"></div>
+    </section>
+    <section class="panel">
+      <h2>Overzicht van beoordelingen</h2>
+      <p class="hint">Klik op een beoordeling om de lijst te filteren.</p>
+      <div class="tiles" id="tiles"></div>
+    </section>
+  </div>
+
+  <div class="grid2">
+    <section class="panel">
+      <h2>Planner</h2>
+      <p class="hint">Opdrachten en taken die nog komen.</p>
+      <div id="plan"></div>
+    </section>
+    <section class="panel">
+      <h2>Resultaten</h2>
+      <p class="hint" id="filterhint">Alle resultaten, nieuwste eerst.</p>
+      <div class="scroll"><table><thead><tr><th>Datum</th><th>Vak</th><th>Naam</th><th>Punt</th></tr></thead><tbody id="rows"></tbody></table></div>
+    </section>
+  </div>
+</div></main>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const NS="http://www.w3.org/2000/svg";
+const fmtD=(iso,o)=>new Date(iso).toLocaleDateString("nl-BE",o||{day:"numeric",month:"short"});
+const num=v=>v==null?"–":String(v).replace(".",",");
+const el=(t,a,txt)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;return e};
+const div=(cls,txt)=>{const d=document.createElement("div");if(cls)d.className=cls;if(txt!=null)d.textContent=txt;return d};
+let D=null, filter=null;
+
+function lineChart(tl){
+  const box=$("line");box.replaceChildren();
+  if(tl.length<1){box.append(div("empty","Nog geen beoordelingen met een score."));return}
+  const W=800,H=300,L=36,R=12,T=10,B=28,n=tl.length;
+  const x=i=>n===1?(L+W-R)/2:L+(W-L-R)*i/(n-1), y=v=>T+(H-T-B)*(1-v/100);
+  const s=el("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"Lijngrafiek van gemiddelde en mediaan"});
+  for(const g of [0,25,50,75,100]){
+    s.append(el("line",{x1:L,x2:W-R,y1:y(g),y2:y(g),stroke:"#c9dcff"}));
+    s.append(el("text",{x:L-6,y:y(g)+4,"text-anchor":"end"},g));
+  }
+  const ticks=n<=4?[...tl.keys()]:[0,Math.floor((n-1)/2),n-1];
+  for(const i of ticks)s.append(el("text",{x:x(i),y:H-8,"text-anchor":i===0?"start":i===n-1?"end":"middle"},fmtD(tl[i].date,{day:"numeric",month:"short",year:"2-digit"})));
+  tl.forEach((p,i)=>{const c=el("circle",{cx:x(i),cy:y(p.score),r:3.5,fill:"#5b9bff","fill-opacity":".75"});c.append(el("title",{},`${p.course} – ${p.name}: ${num(p.score)}%`));s.append(c)});
+  const path=k=>tl.map((p,i)=>(i?"L":"M")+x(i).toFixed(1)+" "+y(p[k]).toFixed(1)).join("");
+  s.append(el("path",{d:path("median"),fill:"none",stroke:"#07235a","stroke-width":2.5,"stroke-dasharray":"7 5"}));
+  s.append(el("path",{d:path("avg"),fill:"none",stroke:"#1556d6","stroke-width":3.5,"stroke-linejoin":"round"}));
+  box.append(s);
+}
+
+function barChart(cs){
+  const box=$("bars");box.replaceChildren();
+  if(!cs.length){box.append(div("empty","Nog geen vakken."));return}
+  const rowH=34,W=400,L=118,R=40,H=cs.length*rowH+22;
+  const s=el("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":"Gemiddelde en mediaan per vak"});
+  const x=v=>L+(W-L-R)*v/100;
+  for(const g of [0,50,100])s.append(el("text",{x:x(g),y:H-4,"text-anchor":"middle"},g));
+  cs.forEach((c,i)=>{
+    const y0=i*rowH+4, name=c.course.length>17?c.course.slice(0,16)+"…":c.course;
+    s.append(el("text",{x:L-8,y:y0+17,"text-anchor":"end"},name));
+    const bar=el("rect",{x:L,y:y0+4,width:Math.max(2,x(c.avg)-L),height:18,rx:3,fill:"#1556d6"});
+    bar.append(el("title",{},`${c.course}: gemiddelde ${num(c.avg)}%, mediaan ${num(c.median)}% (${c.n}x)`));
+    s.append(bar);
+    s.append(el("line",{x1:x(c.median),x2:x(c.median),y1:y0,y2:y0+26,stroke:"#07235a","stroke-width":3}));
+    s.append(el("text",{x:x(c.avg)+5,y:y0+17,fill:"#07235a"},Math.round(c.avg)));
+  });
+  box.append(s);
+}
+
+function tiles(ls){
+  const box=$("tiles");box.replaceChildren();
+  for(const l of ls){
+    const b=document.createElement("button");b.className="tile";b.type="button";
+    b.setAttribute("aria-pressed",filter===l.letter);
+    const big=document.createElement("span");big.className="big";big.textContent=l.letter;
+    const sm=document.createElement("small");sm.textContent=l.name;
+    const n=div("n",l.n+"x");
+    b.append(big,sm,n);
+    b.onclick=()=>{filter=filter===l.letter?null:l.letter;tiles(D.letters);rows(D.grades)};
+    box.append(b);
+  }
+}
+
+function rows(gs){
+  const body=$("rows");body.replaceChildren();
+  const list=filter?gs.filter(g=>g.label===filter):gs;
+  $("filterhint").textContent=filter?`Alleen beoordeling ${filter} – klik opnieuw op de tegel om te wissen.`:"Alle resultaten, nieuwste eerst.";
+  if(!list.length){const tr=body.insertRow(),td=tr.insertCell();td.colSpan=4;td.className="empty";td.textContent="Geen resultaten.";return}
+  for(const g of list.slice(0,150)){
+    const tr=body.insertRow();
+    tr.insertCell().textContent=fmtD(g.date);
+    tr.insertCell().textContent=g.course;
+    tr.insertCell().textContent=g.name;
+    const m=document.createElement("span");m.className="mark"+(g.counts&&g.score_pct!=null?"":" off");
+    m.textContent=g.label;m.title=g.description||"";
+    tr.insertCell().append(m);
+  }
+}
+
+function planner(ps){
+  const box=$("plan");box.replaceChildren();
+  const today=new Date();today.setHours(0,0,0,0);
+  const up=ps.filter(p=>new Date(p.start)>=today);
+  if(!up.length){box.append(div("empty","Niets gepland in de komende weken."));return}
+  let last="";
+  for(const p of up){
+    const day=fmtD(p.start,{weekday:"long",day:"numeric",month:"long"});
+    if(day!==last){box.append(div("day",day));last=day}
+    const it=div("item"),t=document.createElement("time");
+    t.textContent=p.whole_day?"hele dag":new Date(p.start).toLocaleTimeString("nl-BE",{hour:"2-digit",minute:"2-digit"});
+    const info=div(null,null);
+    info.append(document.createTextNode((p.course?p.course+" – ":"")+p.name));
+    if(p.deadline){const tag=document.createElement("span");tag.className="tag";tag.textContent="deadline";info.append(tag)}
+    it.append(t,info);box.append(it);
+  }
+}
+
+function render(){
+  $("s-avg").textContent=num(D.overall.avg);
+  $("s-med").textContent=num(D.overall.median);
+  $("s-n").textContent=D.overall.n;
+  $("upd").textContent="Laatst bijgewerkt: "+new Date(D.updated*1000).toLocaleString("nl-BE",{dateStyle:"medium",timeStyle:"short"});
+  lineChart(D.timeline);barChart(D.courses);tiles(D.letters);rows(D.grades);planner(D.planner);
+}
+
+fetch("/api/data",{credentials:"same-origin"}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{D=d;render()})
+  .catch(()=>{$("upd").textContent="Kon de gegevens niet laden. Vernieuw de pagina."});
+})();
+</script>
+</body>
+</html>

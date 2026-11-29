@@ -1,0 +1,50 @@
+# Deploy: push this folder to GitHub -> Render dashboard -> New -> Blueprint.
+envVarGroups:
+  - name: grade-hub-secrets
+    envVars:
+      - key: INGEST_TOKEN        # shared by both services, generated once
+        generateValue: true
+
+services:
+  # Rust service: dedupes, computes avg/median, serves the blue dashboard
+  - type: web
+    name: grade-hub
+    runtime: rust
+    rootDir: hub
+    plan: starter               # persistent disk needs a paid plan
+    buildCommand: cargo build --release
+    startCommand: ./target/release/grade-hub
+    healthCheckPath: /healthz
+    disk:
+      name: grade-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - fromGroup: grade-hub-secrets
+      - key: DATA_DIR
+        value: /data
+      - key: DASH_PASSWORD      # the password you type to open the dashboard
+        sync: false
+
+  # Python job: logs in to Smartschool, sends results + planner to the Rust service
+  - type: cron
+    name: smartschool-scraper
+    runtime: python
+    rootDir: scraper
+    schedule: "*/30 * * * *"
+    buildCommand: pip install -r requirements.txt
+    startCommand: python scraper.py
+    envVars:
+      - fromGroup: grade-hub-secrets
+      - key: PYTHON_VERSION
+        value: "3.12"
+      - key: INGEST_URL         # https://<your grade-hub>.onrender.com/ingest
+        sync: false
+      - key: SMARTSCHOOL_USERNAME
+        sync: false
+      - key: SMARTSCHOOL_PASSWORD
+        sync: false
+      - key: SMARTSCHOOL_MAIN_URL   # e.g. yourschool.smartschool.be
+        sync: false
+      - key: SMARTSCHOOL_MFA        # your birth date, as Smartschool asks for it
+        sync: false
